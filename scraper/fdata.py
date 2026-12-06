@@ -58,7 +58,9 @@ def _date(d: str, t: str | None) -> int | None:
 def parse(text: str | None, divs: set[str] | None = None) -> list[dict]:
     if not text:
         return []
-    text = text.lstrip("﻿")
+    for bom in ("\ufeff", "\u00ef\u00bb\u00bf"):  # byte-order mark, as UTF-8 or mis-decoded as Latin-1
+        if text.startswith(bom):
+            text = text[len(bom):]
     rows = []
     for r in csv.DictReader(io.StringIO(text)):
         div = (r.get("Div") or "").strip()
