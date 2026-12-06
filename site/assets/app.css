@@ -57,8 +57,9 @@ nav a[aria-current="page"] { background: var(--ink); color: #fff; }
 @media (max-width: 520px) {
   .brand span { font-size: 18px; }
   nav a { padding: 6px 8px; font-size: 13px; }
-  nav a[data-nav="how"] { display: none; }
 }
+nav .sm { display: none; }
+@media (max-width: 600px) { nav .lg { display: none; } nav .sm { display: inline; } }
 
 /* ---------------------------------------------------------------- page heading */
 .page-head { padding: 22px 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
@@ -274,3 +275,8 @@ td.c, th.c { text-align: center; }
   .g .g-k { display: none; }
 }
 @media (max-width: 699px) { .g-noline { display: none; } }
+
+@media (max-width: 599px) {
+  .row { grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "time teams teams" "time meta ladder"; }
+  .ladder { align-self: end; }
+}

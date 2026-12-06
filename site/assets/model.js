@@ -407,7 +407,7 @@ export function whyText(inp, pred, names) {
     if (nv) out.push(`${inp.mkt.book || "The bookmaker"} prices Over ${inp.mkt.line} at ${inp.mkt.over.toFixed(2)} and Under at ${inp.mkt.under.toFixed(2)}; without their ${Math.round(nv.margin * 100)}% margin that's ${Math.round(nv.pOver * 100)}% for Over ${inp.mkt.line}. We blend that in at ${Math.round((inp.wMkt ?? DEFAULTS.wMkt) * 100)}%.`);
   } else out.push(`No bookmaker line was available, so this is the model on its own.`);
   const p = main.p;
-  out.push(`Verdict: ${main.side === "over" ? "Over" : "Under"} 2.5 at ${Math.round(p * 100)}% (${band(p).toLowerCase()}).${main.edge != null ? ` That's ${main.edge >= 0 ? "+" : ""}${Math.round(main.edge * 100)} points against the bookmaker's ${Math.round(main.implied * 100)}%.` : ""}`);
+  out.push(`Verdict: ${main.side === "over" ? "Over" : "Under"} 2.5 at ${Math.round(p * 100)}% (${band(p).toLowerCase()}).${main.edge != null ? ` That's ${main.edge >= 0 ? "+" : "−"}${Math.abs(main.edge * 100).toFixed(1)} points against the bookmaker's ${Math.round(main.implied * 100)}%.` : ""}`);
   return out;
 }
 
