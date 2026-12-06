@@ -64,18 +64,20 @@ def score90(comp: dict, status_name: str, hs: int | None, as_: int | None, home_
     details = comp.get("details") or []
     goals = [d for d in details if d.get("scoringPlay") and not d.get("shootout")]
     if not goals:
-        return None, None  # went to extra time but we can't see when the goals came
+        return (0, 0) if hs + as_ == 0 else (None, None)
+    if len(goals) != hs + as_:
+        return None, None  # the goal list is incomplete, so we can't split regulation from extra time
     h = a = 0
     for g in goals:
         minute = _minute((g.get("clock") or {}).get("displayValue"))
-        if minute is None or minute > 90:
+        if minute is None:
+            return None, None
+        if minute > 90:
             continue
         if str((g.get("team") or {}).get("id")) == home_id:
             h += 1
         else:
             a += 1
-    if h != a:  # a match that went to extra time was level after 90 minutes
-        return None, None
     return h, a
 
 

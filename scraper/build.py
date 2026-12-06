@@ -89,7 +89,7 @@ class Builder:
             log("scoreboard rejected the limit parameter; collecting without it")
             self.use_limit = False
 
-    def collect_espn(self):
+    def collect_espn(self, phase: str):
         last_month = self.now + timedelta(days=9)
         # Collect the current window first so a slow run still produces fresh fixtures.
         cur = [f"{self.now.year}{self.now.month:02d}", f"{last_month.year}{last_month.month:02d}"]
@@ -99,7 +99,7 @@ class Builder:
             for ym in reversed(ms):
                 prio = 0 if ym in cur else 1
                 jobs.append((prio, c.id, ym))
-        jobs.sort(key=lambda j: j[0])
+        jobs = [j for j in jobs if (j[0] == 0) == (phase == "current")]
         got = 0
         for prio, cid, ym in jobs:
             if prio and over_budget(0.75):
@@ -121,7 +121,7 @@ class Builder:
             for tid, t in ts.items():
                 self.teams.setdefault(tid, t)
             got += 1
-        log(f"ESPN: {got} month pages, {len(self.matches)} matches, {len(self.teams)} teams")
+        log(f"ESPN {phase}: {got} month pages, {len(self.matches)} matches, {len(self.teams)} teams")
 
     def collect_standings(self):
         for c in COMPS:
@@ -385,7 +385,7 @@ class Builder:
                 "home": sides["home"], "away": sides["away"], "odds": odds,
                 "espnOdds": m.get("odds") if m.get("fdOdds") else None,
             }
-            fx_out.append({k: v for k, v in row.items() if v not in (None, False)})
+            fx_out.append({k: v for k, v in row.items() if v is not None and v is not False})
 
         fx_out.sort(key=lambda r: (r["t"], r["comp"]))
 
@@ -441,7 +441,8 @@ class Builder:
         tix = {tid: [self.teams[tid].get(k) for k in ("name", "short", "abbr", "logo", "color")]
                for tid in used if tid in self.teams}
         with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as f:
-            json.dump({"generated": gen, "teams": tix, "matches": res}, f, separators=(",", ":"))
+            cmeta = {c.id: {"name": c.name, "short": c.short, "kind": c.kind, "pool": c.pool, "show": c.show} for c in COMPS}
+            json.dump({"generated": gen, "comps": cmeta, "teams": tix, "matches": res}, f, separators=(",", ":"))
         with open(os.path.join(out, "odds_archive.json"), "w", encoding="utf-8") as f:
             json.dump(self.odds_archive, f, separators=(",", ":"))
         meta = {
@@ -464,9 +465,10 @@ def main():
     f = Fetcher(offline=a.offline)
     b = Builder(f, a.prev)
     b.self_test()
-    b.collect_espn()
-    b.merge_previous()
+    b.collect_espn("current")
     b.collect_standings()
+    b.collect_espn("history")
+    b.merge_previous()
     try:
         b.collect_fd()
     except Exception as e:  # odds are optional; never lose a run over them
