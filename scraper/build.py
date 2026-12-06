@@ -139,12 +139,12 @@ class Builder:
         div_to_comp = {c.fd: c.id for c in COMPS if c.fd}
         divs = set(div_to_comp)
         rows = []
-        txt = self.f.get(fdata.FIXTURES, ttl=2 * HOUR)
+        txt = self.f.get(fdata.FIXTURES, ttl=2 * HOUR, validate=fdata.looks_like_csv)
         upcoming = fdata.parse(txt, divs)
         codes = fdata.season_codes(self.now, 3)
         for i, code in enumerate(codes):
             for div in sorted(divs):
-                t = self.f.get(fdata.season_url(code, div), ttl=(10 * HOUR if i == 0 else 30 * DAY))
+                t = self.f.get(fdata.season_url(code, div), ttl=(10 * HOUR if i == 0 else 30 * DAY), validate=fdata.looks_like_csv)
                 rows += fdata.parse(t, divs)
         log(f"football-data: {len(upcoming)} upcoming rows, {len(rows)} result rows")
         # past seasons for the model back-test (scripts/backtest.mjs)
@@ -452,6 +452,7 @@ class Builder:
             "seconds": round(time.time() - T0),
         }
         with open(os.path.join(out, "meta.json"), "w", encoding="utf-8") as f:
+            meta["rejected"] = self.f.rejected
             json.dump(meta, f, indent=1)
         log(f"wrote {len(fx_out)} fixtures, {len(teams_out)} teams, {len(res)} results; fetch stats {self.f.stats}")
 

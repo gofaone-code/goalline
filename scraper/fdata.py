@@ -23,6 +23,11 @@ def season_codes(today: datetime, back: int = 3) -> list[str]:
     return out
 
 
+def looks_like_csv(text: str | None) -> bool:
+    head = (text or "")[:400]
+    return "HomeTeam" in head or ("Home" in head and "Away" in head and "," in head)
+
+
 def _f(v):
     try:
         x = float(v)

@@ -48,6 +48,7 @@ class Fetcher:
         self.dead_hosts: set[str] = set()
         self._host_count: dict[str, int] = {}
         self.slow: dict[str, float] = {}
+        self.rejected: dict[str, int] = {}
         os.makedirs(cache_dir, exist_ok=True)
 
     # -- internals -----------------------------------------------------------
@@ -97,7 +98,9 @@ class Fetcher:
     def is_cached(self, url: str) -> bool:
         return os.path.exists(self._path(url))
 
-    def get(self, url: str, ttl: float = DAY, params: dict | None = None) -> str | None:
+    def get(self, url: str, ttl: float = DAY, params: dict | None = None, validate=None) -> str | None:
+        """Fetch a URL through the cache. `validate(text) -> bool` rejects error or block pages
+        (they are neither cached nor returned)."""
         if params:
             url = url + ("&" if "?" in url else "?") + urlencode(params)
         path = self._path(url)
@@ -108,6 +111,8 @@ class Fetcher:
                 with gzip.open(path, "rt", encoding="utf-8") as f:
                     cached = f.read()
             except Exception:
+                cached = None
+            if cached is not None and validate and not validate(cached):
                 cached = None
             if cached is not None and (age < ttl or self.offline):
                 self._bump("cache")
@@ -143,7 +148,13 @@ class Fetcher:
             with self._meta:
                 self.slow[host] = max(self.slow.get(host, 0.0), round(dt, 1))
             if r.status_code == 200 and r.text:
-                text = r.text
+                text = r.content.decode("utf-8-sig", errors="replace") if b"\x00" not in r.content[:200] else r.text
+                if validate and not validate(text):
+                    self.rejected[host] = self.rejected.get(host, 0) + 1
+                    if self.rejected[host] <= 3:
+                        print(f"!! unexpected response from {url[:90]}: {text[:160]!r}", flush=True)
+                    self._note_fail(host, "invalid")
+                    break
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with gzip.open(path, "wt", encoding="utf-8") as f:
                     f.write(text)
