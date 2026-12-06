@@ -11,6 +11,7 @@ jobs:
     steps:
       - name: Capture sample responses
         run: |
+          set +e
           mkdir fx && cd fx
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
           get(){ code=$(curl -s -L -A "$UA" --compressed --max-time 30 -o "$1" -w "%{http_code}" "$2"); echo "$code $(wc -c < $1) $1  $2" | tee -a _index.txt; sleep 0.4; }
@@ -48,6 +49,7 @@ jobs:
           echo "== odds sample"; jq -c '[.events[]|.competitions[0].odds // empty]|.[0:2]' sb_up_eng.1.json | head -c 1500; echo
           jq -c '[.leagues[]? | {s:.slug, n:.name}] | map(select(.s|test("rsa|caf|nedbank|south|afr";"i")))' espn_leagues_dropdown.json | head -c 3000
       - name: Push to fixtures branch
+        if: always()
         run: |
           cd fx && git init -q -b fixtures && git add -A
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "fixtures"
