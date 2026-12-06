@@ -88,11 +88,15 @@ for (const [tid, ms] of Object.entries(byTeam)) {
 const prior = {};
 for (const L of domestic) {
   const seasons = {};
-  for (const m of matches) if (m.c === L) (seasons[m.s] ||= { t: m.t, teams: new Set(), n: 0 }), seasons[m.s].teams.add(m.h), seasons[m.s].teams.add(m.a), seasons[m.s].n++;
+  for (const m of matches) {
+    if (m.c !== L || /playoff|final|seed|place|cup|relegation|promotion|play-in|liguilla/i.test(m.s || "")) continue;
+    (seasons[m.s] ||= { t: m.t, teams: new Set(), n: 0 });
+    seasons[m.s].teams.add(m.h); seasons[m.s].teams.add(m.a); seasons[m.s].n++;
+  }
   const order = Object.entries(seasons).sort((a, b) => a[1].t - b[1].t);
   if (order.length < 2) continue;
   const [cur, prv] = [order[order.length - 1][1], order[order.length - 2][1]];
-  if (prv.n < 100) continue;
+  if (prv.n < 100 || cur.teams.size > prv.teams.size + 6) continue;
   for (const tid of cur.teams) if (!prv.teams.has(tid)) prior[tid] = [-0.12, -0.1];
 }
 const fitMatches = matches

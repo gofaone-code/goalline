@@ -240,7 +240,7 @@ class Builder:
         """Replay each league season to know every team's position before each match."""
         seasons: dict[tuple, list[dict]] = {}
         for m in self.matches.values():
-            if m["comp"] in LEAGUES and m["done"] and m.get("hs") is not None:
+            if m["comp"] in LEAGUES and m["done"] and m.get("hs") is not None and espn.is_table_season(m.get("season")):
                 seasons.setdefault((m["comp"], m["season"]), []).append(m)
         self.pos_before: dict[str, tuple] = {}
         self.snapshots: dict[str, list] = {}  # team -> [(t, comp, pos, n)]

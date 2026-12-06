@@ -369,18 +369,18 @@ export function factorSteps(parts, ctx, names, final) {
     steps.push({ key, label, dGoals: cur.e - prev.e, dP: cur.p - prev.p, dir });
     lh = nlh; la = nla; prev = cur;
   };
-  push("hfa", parts.hfa === 0 ? "Neutral venue (no home edge)" : "Home advantage in this competition", lh * Math.exp(parts.hfa - parts.hfaBase), la);
-  push("attH", `${names.h} attack${parts.vH ? " (home form)" : ""}`, lh * Math.exp(parts.aH + parts.vH), la);
-  push("defA", `${names.a} defence${parts.wA ? " (away form)" : ""}`, lh * Math.exp(-parts.dA - parts.wA), la);
-  push("attA", `${names.a} attack${parts.vA ? " (away form)" : ""}`, lh, la * Math.exp(parts.aA + parts.vA));
-  push("defH", `${names.h} defence${parts.wH ? " (home form)" : ""}`, lh, la * Math.exp(-parts.dH - parts.wH));
-  if (ctx.restH !== 1 || ctx.restA !== 1) push("rest", "Rest days and fixture congestion", lh * ctx.restH, la * ctx.restA);
-  if (ctx.sigma > 0.001) push("unc", "Thin or early-season data (wider range)", lh, la, ctx.sigma);
+  push("hfa", parts.hfa === 0 ? "Neutral venue" : "Home advantage here", lh * Math.exp(parts.hfa - parts.hfaBase), la);
+  push("attH", `${names.h} attack${parts.vH ? " at home" : ""}`, lh * Math.exp(parts.aH + parts.vH), la);
+  push("defA", `${names.a} defence${parts.wA ? " away" : ""}`, lh * Math.exp(-parts.dA - parts.wA), la);
+  push("attA", `${names.a} attack${parts.vA ? " away" : ""}`, lh, la * Math.exp(parts.aA + parts.vA));
+  push("defH", `${names.h} defence${parts.wH ? " at home" : ""}`, lh, la * Math.exp(-parts.dH - parts.wH));
+  if (ctx.restH !== 1 || ctx.restA !== 1) push("rest", "Rest and congestion", lh * ctx.restH, la * ctx.restA);
+  if (ctx.sigma > 0.001) push("unc", "Uncertainty (thin data)", lh, la, ctx.sigma);
   const sig = ctx.sigma;
   if (final.s && final.s !== 1) push("mkt", `Bookmaker line (${Math.round(final.wMkt * 100)}% weight)`, lh * final.s, la * final.s, undefined, sig);
   const calP = final.lines[2.5].over;
   const before = pOverLine(totals(scoreMatrix(lh, la, rho, sig, 10)), 2.5);
-  if (Math.abs(calP - before) > 0.002) steps.push({ key: "cal", label: "Calibration from past results", dGoals: 0, dP: calP - before });
+  if (Math.abs(calP - before) > 0.002) steps.push({ key: "cal", label: "Calibration", dGoals: 0, dP: calP - before });
   return { base, steps: steps.filter((s) => Math.abs(s.dP) >= 0.005 || Math.abs(s.dGoals) >= 0.03) };
 }
 
@@ -404,7 +404,7 @@ export function whyText(inp, pred, names) {
   if (c.early) out.push(`It's early in the season or one side has little recent data, so we lean on league averages and widen the range.`);
   if (inp.mkt) {
     const nv = noVig(inp.mkt.over, inp.mkt.under);
-    if (nv) out.push(`${inp.mkt.book || "The bookmaker"} prices Over ${inp.mkt.line} at ${inp.mkt.over.toFixed(2)} and Under at ${inp.mkt.under.toFixed(2)}; without their ${Math.round(nv.margin * 100)}% margin that's ${Math.round(nv.pOver * 100)}% for the over. We blend that in at ${Math.round((inp.wMkt ?? DEFAULTS.wMkt) * 100)}%.`);
+    if (nv) out.push(`${inp.mkt.book || "The bookmaker"} prices Over ${inp.mkt.line} at ${inp.mkt.over.toFixed(2)} and Under at ${inp.mkt.under.toFixed(2)}; without their ${Math.round(nv.margin * 100)}% margin that's ${Math.round(nv.pOver * 100)}% for Over ${inp.mkt.line}. We blend that in at ${Math.round((inp.wMkt ?? DEFAULTS.wMkt) * 100)}%.`);
   } else out.push(`No bookmaker line was available, so this is the model on its own.`);
   const p = main.p;
   out.push(`Verdict: ${main.side === "over" ? "Over" : "Under"} 2.5 at ${Math.round(p * 100)}% (${band(p).toLowerCase()}).${main.edge != null ? ` That's ${main.edge >= 0 ? "+" : ""}${Math.round(main.edge * 100)} points against the bookmaker's ${Math.round(main.implied * 100)}%.` : ""}`);

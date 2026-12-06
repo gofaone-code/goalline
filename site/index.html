@@ -1,1 +1,48 @@
-<!doctype html><title>GoalLine</title><p>Building… <script type="module" src="assets/app.js?v=__BUILD__"></script>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GoalLine · Over/under goals predictions</title>
+  <meta name="description" content="Over/under goals probabilities for the next 7 days of football: Premier League, La Liga, Champions League, MLS, Liga MX, PSL, CAF and more. Kick-offs in your time zone, a reason for every pick and a public track record.">
+  <meta property="og:title" content="GoalLine">
+  <meta property="og:description" content="Over/under goals predictions with a reason for every pick and a public track record.">
+  <meta name="theme-color" content="#EEF1EE">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23EEF1EE'/%3E%3Crect x='12' y='16' width='40' height='16' fill='%23D9791F'/%3E%3Crect x='12' y='32' width='40' height='18' fill='%232559A6'/%3E%3Cpath d='M10 52V14h44v38' fill='none' stroke='%2310202A' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M12 32h40' stroke='%23fff' stroke-width='3' stroke-dasharray='5 4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css?v=__BUILD__">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="#" aria-label="GoalLine home">
+        <svg viewBox="0 0 64 48" aria-hidden="true"><rect x="9" y="6" width="46" height="18" class="ov"/><rect x="9" y="24" width="46" height="20" class="un"/><path d="M6 46V5h52v41" class="frame"/><path d="M9 24h46" class="gl"/></svg>
+        <span>GoalLine</span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#matches" data-nav="matches">Matches</a>
+        <a href="#record" data-nav="record">Track record</a>
+        <a href="#how" data-nav="how">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="matches" class="view" aria-live="polite"><p class="loading">Loading this week's matches…</p></section>
+    <section id="record" class="view" hidden></section>
+    <section id="how" class="view" hidden></section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <p class="rg"><strong>18+. Not financial advice. Please gamble responsibly.</strong> If gambling stops being fun, the National Responsible Gambling Programme offers free, confidential counselling 24 hours a day: call <a href="tel:0800006008">0800 006 008</a> or SMS/WhatsApp “help” to <a href="sms:0766750710">076 675 0710</a>.</p>
+      <p>Fixtures, results, standings, crests and DraftKings lines come from ESPN's public feeds. European odds, closing lines and xG come from <a href="https://www.football-data.co.uk" rel="noopener">football-data.co.uk</a>. Probabilities are estimates and can be wrong; odds change after we record them. <span id="updated"></span></p>
+    </div>
+  </footer>
+  <script type="module" src="assets/app.js?v=__BUILD__"></script>
+</body>
+</html>

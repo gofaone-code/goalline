@@ -159,9 +159,12 @@ def parse_scoreboard(text: str, comp_id: str):
         h90, a90 = score90(c, name, hs, as_, hid) if done else (None, None)
         notes = [n.get("headline") for n in (c.get("notes") or []) if n.get("headline")]
         season = e.get("season") or {}
+        slug = season.get("slug") or ""
+        if "all-star" in slug or "allstar" in slug:
+            continue  # exhibition
         m = {
             "id": str(e.get("id")), "comp": comp_id, "t": ts(c.get("date") or e.get("date")),
-            "season": season.get("slug") or str(season.get("year") or ""),
+            "season": f'{season.get("year") or ""}:{slug}',
             "state": state, "status": name.replace("STATUS_", ""), "detail": stype.get("shortDetail") or stype.get("detail"),
             "clock": st.get("displayClock") if state == "in" else None,
             "done": done, "h": hid, "a": aid, "hs": hs, "as": as_, "h90": h90, "a90": a90,
@@ -177,6 +180,14 @@ def parse_scoreboard(text: str, comp_id: str):
         if m["t"]:
             matches.append(m)
     return matches, teams
+
+
+KNOCKOUT = re.compile(r"playoff|final|seed|place|cup|relegation|promotion|play-in|liguilla|championship-round", re.I)
+
+
+def is_table_season(season_key: str) -> bool:
+    """True for a league's regular season (where a table makes sense), false for play-off rounds."""
+    return not KNOCKOUT.search(season_key or "")
 
 
 def parse_standings(text: str) -> dict:
