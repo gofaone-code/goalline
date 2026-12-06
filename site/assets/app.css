@@ -73,7 +73,7 @@ nav .sm { display: none; }
 .home > *, .cols > *, .grid-wrap > *, .two > * { min-width: 0; }
 @media (min-width: 1080px) {
   .home { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
-  .home .bets { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; order: 2; }
+  .home .rail { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; order: 2; }
   .home .list { order: 1; }
 }
 
@@ -280,3 +280,16 @@ td.c, th.c { text-align: center; }
   .row { grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-areas: "time teams teams" "time meta ladder"; }
   .ladder { align-self: end; }
 }
+
+/* latest results */
+.rail { display: grid; gap: 14px; align-content: start; }
+.rrow { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 10px; padding: 9px 0; border-top: 1px solid var(--rule-2); cursor: pointer; }
+.rrow:hover { background: #F7F9F7; }
+.rt { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rt small { display: block; font-weight: 500; color: var(--muted); }
+.rteams { display: grid; gap: 2px; min-width: 0; }
+.rteams .sc { margin-left: auto; font-size: 18px; }
+.rmeta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 12.5px; }
+.rp { white-space: nowrap; font-weight: 600; padding: 0 6px; border-radius: 99px; background: var(--rule-2); }
+.rp.won { background: var(--hit-soft); }
+.rp.lost { background: var(--miss-soft); }

@@ -212,6 +212,7 @@ for (const m of fx.matches) {
     r: M.LINES.map((L2) => +pred.raw[L2].toFixed(4)),
     btts: +pred.btts.toFixed(4), lh: +lh.toFixed(4), la: +la.toFixed(4), sg: inp.sigma, rho, s: s && +s.toFixed(4), w: wMkt,
     mk: mkt && { l: mkt.line, o: mkt.over, u: mkt.under, b: mkt.book }, pm25: inp.pm25,
+    top: [pred.scores[0].h, pred.scores[0].a], xg: [+pred.lh.toFixed(2), +pred.la.toFixed(2)],
     main: sel(pred.picks.main), best: pred.picks.best.map(sel),
     v: calib.version, at: new Date().toISOString(), st: "pending", inp,
   };
@@ -229,10 +230,12 @@ for (const [id, pk] of Object.entries(history.picks)) {
   if (pk.st !== "pending") continue;
   const r = resById[id];
   const f = fxById[id];
-  const done = r || (f && f.done ? { h90: f.h90, a90: f.a90, et: f.et } : null);
+  const done = r ? { h90: r.h90, a90: r.a90, et: r.et, hs: r.hg, as: r.ag } : (f && f.done ? { h90: f.h90, a90: f.a90, et: f.et, hs: f.hs, as: f.as } : null);
   if (done) {
     if (done.h90 == null || done.a90 == null) { pk.st = "void"; pk.why = "Extra time was played and the 90-minute score isn't known"; continue; }
+    if (!pk.top && pk.inp) { const pp = M.predict(pk.inp); pk.top = [pp.scores[0].h, pp.scores[0].a]; pk.xg = [+pp.lh.toFixed(2), +pp.la.toFixed(2)]; }
     pk.sc = [done.h90, done.a90];
+    if (done.hs != null && (done.hs !== done.h90 || done.as !== done.a90)) pk.ft = [done.hs, done.as];
     pk.st = "graded";
     pk.gradedAt = new Date().toISOString();
     delete pk.inp; // keep the record small once settled
@@ -289,7 +292,7 @@ for (const [id, pk] of graded_) {
     add((R.bestByComp[pk.c] ||= blank()), h, units(s, h));
     bestOut.push({ ...s, hit: h });
   }
-  if (R.recent.length < 120) R.recent.push({ id, t: pk.t, c: pk.c, h: pk.h, a: pk.a, hn: pk.hn, an: pk.an, sc: pk.sc, main: { ...pk.main, hit: mh }, best: bestOut, p25: pk.p[2] });
+  if (R.recent.length < 120) R.recent.push({ id, t: pk.t, c: pk.c, h: pk.h, a: pk.a, hn: pk.hn, an: pk.an, sc: pk.sc, ft: pk.ft, top: pk.top, xg: pk.xg, main: { ...pk.main, hit: mh }, best: bestOut, p25: pk.p[2] });
 }
 R.calib = bins.filter((b) => b.n).map((b) => ({ lo: b.lo, hi: b.hi, n: b.n, avgP: b.sp / b.n, rate: b.hit / b.n }));
 for (const p of Object.values(history.picks)) { if (p.st === "pending") R.pending++; if (p.st === "void") R.voided++; }
@@ -361,6 +364,9 @@ if (notes.length) {
 calib.updated = new Date().toISOString();
 calib.fit = { matches: fit.n, teams: Object.keys(teamLeague).length, rho };
 R.version = calib.version;
+
+// mark which fixtures have a saved pre-kick-off pick (the rest started before we first predicted them)
+for (const m of fx.matches) { if (history.picks[m.id]) m.tracked = true; else delete m.tracked; }
 
 // ------------------------------------------------------------------ write
 write("fixtures.json", fx);

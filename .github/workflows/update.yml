@@ -28,6 +28,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      next: ${{ steps.plan.outputs.next }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,6 +98,10 @@ jobs:
         if: steps.mode.outputs.scrape == 'true'
         run: node scripts/predict.mjs site/data datastore
 
+      - name: Plan the next refresh
+        id: plan
+        run: echo "next=$(node scripts/next-refresh.mjs site/data/fixtures.json 2>/dev/null || echo 40)" | tee -a "$GITHUB_OUTPUT"
+
       - name: Save data branch
         if: steps.mode.outputs.scrape == 'true'
         run: |
@@ -124,3 +130,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Backup timer. GitHub's cron can start late or not at all, so while matches are on (or about to
+  # start) each run waits a while and then starts the next refresh itself. On quiet days the chain
+  # stops and the cron schedule above takes over.
+  heartbeat:
+    needs: [build, deploy]
+    if: always() && (needs.build.outputs.next || '40') != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: write
+    steps:
+      - name: Wait, then start the next refresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MINUTES: ${{ needs.build.outputs.next || '40' }}
+        run: |
+          echo "waiting $MINUTES minutes"
+          sleep $(( MINUTES * 60 ))
+          others=$(gh run list -R "$GITHUB_REPOSITORY" --workflow update.yml --limit 20 --json databaseId,status \
+            --jq '[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status != "completed")] | length')
+          if [ "$others" = "0" ]; then
+            gh workflow run update.yml -R "$GITHUB_REPOSITORY" --ref main -f scrape=true && echo "started the next refresh"
+          else
+            echo "another run is already waiting, so it will carry on from here"
+          fi

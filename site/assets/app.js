@@ -162,6 +162,49 @@ function renderBets() {
   return box;
 }
 
+// ------------------------------------------------------------------ latest results
+function settle(sel, h90, a90) {
+  if (h90 == null || a90 == null) return null;
+  const tot = h90 + a90;
+  return sel.side === "over" ? tot > sel.line : tot < sel.line;
+}
+function renderResults() {
+  const t = now();
+  const done = S.fx.matches.filter((m) => m.done && !m.postponed && t - m.t < 40 * 3600).sort((a, b) => b.t - a.t);
+  if (!done.length) return null;
+  const box = h("section", { class: "bets results", "aria-labelledby": "res-h" },
+    h("h2", { id: "res-h" }, "Latest results"),
+    h("p", { class: "sub" }, "Final scores from the last day or so. Picks settle on the 90-minute score; the track record adds them on the next update."));
+  const ul = h("ul", { class: "bet-list" });
+  const shown = S.showAllRes ? done : done.slice(0, 6);
+  for (const m of shown) {
+    const p = pred(m);
+    const known = m.h90 != null && m.a90 != null;
+    const score = `${m.hs}–${m.as}`;
+    const s90 = known ? `${m.h90}–${m.a90}` : null;
+    const picks = [];
+    if (p && !m.tracked) picks.push(h("span", { class: "muted" }, "Started before our first prediction, so it isn't in the track record."));
+    else if (p) {
+      for (const sel of [p.picks.main, ...p.picks.best.filter((b) => !(b.line === 2.5 && b.side === p.picks.main.side))]) {
+        const hit = settle(sel, m.h90, m.a90);
+        picks.push(h("span", { class: `rp ${hit == null ? "" : hit ? "won" : "lost"}` }, `${sideName(sel.side)} ${sel.line} ${pct(sel.p)} `, hit == null ? h("span", { class: "muted" }, "void") : yn(hit)));
+      }
+    }
+    ul.append(h("li", { class: "rrow", tabindex: "0", role: "button", onclick: () => openMatch(m.id), onkeydown: (e) => { if (e.key === "Enter") openMatch(m.id); } },
+      h("span", { class: "rt" }, fWk.format(dt(m.t)), h("small", {}, comp(m.comp).short)),
+      h("span", { class: "rteams" },
+        h("span", { class: "team" }, crest(m.home.id), h("span", { class: "nm" }, tName(m.home.id)), h("b", { class: "sc num" }, String(m.hs))),
+        h("span", { class: "team" }, crest(m.away.id), h("span", { class: "nm" }, tName(m.away.id)), h("b", { class: "sc num" }, String(m.as)))),
+      h("span", { class: "rmeta" },
+        m.et ? h("span", { class: "muted" }, s90 ? `${m.pens ? "Penalties" : "Extra time"}; ${s90} after 90 minutes` : "Extra time; 90-minute score unknown, so picks are void") : null,
+        p && m.tracked ? h("span", { class: "muted" }, `We expected ${p.scores[0].h}–${p.scores[0].a} (xG ${p.lh.toFixed(1)}–${p.la.toFixed(1)})`) : null,
+        ...picks)));
+  }
+  box.append(ul);
+  if (done.length > shown.length) box.append(h("div", { class: "bet-more" }, h("button", { class: "btn", type: "button", onclick: () => { S.showAllRes = true; render(); } }, `Show all ${done.length}`)));
+  return box;
+}
+
 // ------------------------------------------------------------------ matches list
 function filtersEl(ms) {
   const counts = {};
@@ -413,7 +456,7 @@ function renderMatches() {
     ticker = setInterval(() => { cd.textContent = countdown(next.t); }, 20000);
   }
   const home = h("div", { class: "home" });
-  home.append(renderBets());
+  home.append(h("div", { class: "rail" }, renderBets(), renderResults()));
   const list = h("div", { class: "list" }, filtersEl(ms), h("div", { id: "list" }));
   home.append(list);
   v.append(home);
@@ -451,10 +494,12 @@ async function renderRecord() {
       h("p", { class: "muted" }, "Units: profit or loss at the odds we recorded, staking 1 unit per pick, only where a bookmaker price existed for that line.")),
     h("div", { class: "card calib" }, h("h2", {}, "Calibration"), calibChart(R.calib, S.backtest?.bins))));
   if (R.recent.length) {
-    const rows = R.recent.slice(0, 60).map((r) => [fShort.format(dt(r.t)), compShort(r.c), `${r.hn} ${r.sc[0]}–${r.sc[1]} ${r.an}`,
+    const rows = R.recent.slice(0, 60).map((r) => [fShort.format(dt(r.t)), compShort(r.c),
+      h("span", {}, `${r.hn} ${r.sc[0]}–${r.sc[1]} ${r.an}`, r.ft ? h("span", { class: "muted" }, ` (${r.ft[0]}–${r.ft[1]} after extra time)`) : null),
+      r.top ? h("span", { class: "muted" }, `${r.top[0]}–${r.top[1]}`, r.xg ? ` (xG ${r.xg[0].toFixed(1)}–${r.xg[1].toFixed(1)})` : "") : "–",
       h("span", {}, `${sideName(r.main.sd)} 2.5 ${pct(r.main.p)} `, yn(r.main.hit)),
       r.best.length ? h("span", {}, ...r.best.map((b) => h("span", { style: { marginRight: "8px" } }, `${sideName(b.sd)} ${b.l} ${pct(b.p)} `, yn(b.hit)))) : "–"]);
-    v.append(h("div", { class: "card" }, h("h2", {}, "Latest graded picks"), table(["Date", "Comp", "Result (90 min)", "Main pick", "Best bets"], rows)));
+    v.append(h("div", { class: "card" }, h("h2", {}, "Latest graded picks"), table(["Date", "Comp", "Score (90 min)", "We expected", "Main pick", "Best bets"], rows)));
   }
 }
 const compName = (c) => (S.fx.comps.find((x) => x.id === c) || {}).name || c;
