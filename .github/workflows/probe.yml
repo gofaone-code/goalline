@@ -1,0 +1,54 @@
+name: probe
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Capture sample responses
+        run: |
+          mkdir fx && cd fx
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          get(){ code=$(curl -s -L -A "$UA" --compressed --max-time 30 -o "$1" -w "%{http_code}" "$2"); echo "$code $(wc -c < $1) $1  $2" | tee -a _index.txt; sleep 0.4; }
+          E=https://site.api.espn.com/apis/site/v2/sports/soccer
+          get robots_espn.txt https://site.api.espn.com/robots.txt
+          get robots_fd.txt https://www.football-data.co.uk/robots.txt
+          get espn_leagues_dropdown.json "https://site.api.espn.com/apis/site/v2/leagues/dropdown?sport=soccer&limit=1000"
+          for L in eng.1 esp.1 ger.1 ita.1 fra.1 ned.1 por.1 uefa.champions uefa.europa uefa.europa.conf usa.1 mex.1 concacaf.champions rsa.1 rsa.2 rsa.nedbank rsa.cup rsa.mtn8 caf.champions caf.confed caf.nations; do
+            get "sb_up_$L.json" "$E/$L/scoreboard?dates=20261206-20261213&limit=300"
+          done
+          for L in eng.1 rsa.1 caf.champions usa.1 mex.1 uefa.champions; do
+            get "sb_past_$L.json" "$E/$L/scoreboard?dates=20250801-20261205&limit=1000"
+            get "st_$L.json" "https://site.api.espn.com/apis/v2/sports/soccer/$L/standings"
+          done
+          get sb_today_eng.json "$E/eng.1/scoreboard"
+          ev_up=$(jq -r '.events[0].id' sb_up_eng.1.json); ev_past=$(jq -r '[.events[]|select(.status.type.completed)][-1].id' sb_past_eng.1.json)
+          team=$(jq -r '.events[0].competitions[0].competitors[0].id' sb_up_eng.1.json)
+          ev_rsa=$(jq -r '.events[0].id' sb_up_rsa.1.json)
+          get sum_up_eng.json "$E/eng.1/summary?event=$ev_up"
+          get sum_past_eng.json "$E/eng.1/summary?event=$ev_past"
+          get sum_up_rsa.json "$E/rsa.1/summary?event=$ev_rsa"
+          get team_sched_eng.json "$E/eng.1/teams/$team/schedule"
+          get team_sched_all.json "$E/all/teams/$team/schedule"
+          get team_sched_all_web.json "https://site.web.api.espn.com/apis/site/v2/sports/soccer/all/teams/$team/schedule?region=gb&lang=en"
+          get teams_eng.json "$E/eng.1/teams"
+          F=https://www.football-data.co.uk
+          get fd_fixtures.csv $F/fixtures.csv
+          get fd_new_fixtures.csv $F/new_league_fixtures.csv
+          get fd_E0_2627.csv $F/mmz4281/2627/E0.csv
+          get fd_E0_2526.csv $F/mmz4281/2526/E0.csv
+          get fd_USA.csv $F/new/USA.csv
+          get fd_MEX.csv $F/new/MEX.csv
+          get fd_data_page.html $F/data.php
+          echo; echo "== event counts"; for f in sb_*.json; do echo "$f $(jq '.events|length' $f 2>/dev/null) $(jq -r '.leagues[0].name // ""' $f 2>/dev/null)"; done
+          echo "== odds sample"; jq -c '[.events[]|.competitions[0].odds // empty]|.[0:2]' sb_up_eng.1.json | head -c 1500; echo
+          jq -c '[.leagues[]? | {s:.slug, n:.name}] | map(select(.s|test("rsa|caf|nedbank|south|afr";"i")))' espn_leagues_dropdown.json | head -c 3000
+      - name: Push to fixtures branch
+        run: |
+          cd fx && git init -q -b fixtures && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "fixtures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fixtures
