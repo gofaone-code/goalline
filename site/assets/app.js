@@ -36,12 +36,12 @@ async function load(name) {
 
 // ------------------------------------------------------------------ local time
 const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const fTime = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const fTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const fDay = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" });
 const fShortY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "2-digit" });
 const fShortN = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 const fShort = { format: (d) => (Date.now() - d.getTime() < 300 * 864e5 && d.getFullYear() === new Date().getFullYear() ? fShortN : fShortY).format(d) };
-const fWk = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const fWk = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 const fMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const tzShort = (() => { try { return new Intl.DateTimeFormat(undefined, { timeZoneName: "short" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value || ""; } catch { return ""; } })();
 const dt = (t) => new Date(t * 1000);
