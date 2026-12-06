@@ -1,0 +1,6 @@
+.cache/
+__pycache__/
+work/
+site/data/*.json
+!site/data/.gitkeep
+node_modules/
