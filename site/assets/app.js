@@ -1,4 +1,4 @@
-import { predict, whyText, band, LINES, noVig, BEST_MIN } from "./model.js?v=__BUILD__";
+import { predict, whyText, band, LINES, noVig, BEST_MIN, saucePicks } from "./model.js?v=__BUILD__";
 
 const S = {
   fx: null, tm: null, preds: {}, comp: "all", side: "all", best: "all", only70: false, q: "",
@@ -94,6 +94,14 @@ function pred(m) {
   if (!m.inp) return null;
   return (S.preds[m.id] ||= predict(m.inp));
 }
+function sauce(m) {
+  const p = pred(m);
+  if (!p) return [];
+  const over = {};
+  for (const L of LINES) over[L] = p.lines[L].over;
+  return saucePicks(over, m.inp.mkt);
+}
+const short = (x) => `${x.side === "over" ? "O" : "U"}${x.line}`;
 function visible(m) {
   if (m.postponed) return false;
   const t = now();
@@ -261,10 +269,12 @@ function matchRow(m) {
       meta.append(h("span", { title: `${mk.book}: Over ${mk.line} ${odds(mk.over)}, Under ${mk.line} ${odds(mk.under)}` }, `O/U ${mk.line} `, h("b", { class: "num" }, `${odds(mk.over)} / ${odds(mk.under)}`), h("span", { class: "muted" }, ` (${pct(nv?.pOver)} over)`)));
     } else meta.append(h("span", { class: "muted" }, "No odds yet"));
     for (const b of p.picks.best) meta.append(h("span", { class: "tag best", title: "70%+ best bet" }, `${sideName(b.side)} ${b.line} · ${pct(b.p)}`));
+    const sp = sauce(m);
+    if (sp.length) meta.append(h("span", { class: "tag sauce", title: "Secret Sauce: 70%+ picks on Over/Under 0.5, 1.5 and 4.5" }, "Sauce", ...sp.map((x) => h("span", { class: "sp" }, `${short(x)} ${pct(x.p)}`))));
   } else meta.append(h("span", { class: "muted" }, "Not enough data for a prediction"));
   const row = h("button", { class: "row", type: "button", "aria-expanded": String(open), "aria-controls": `p-${m.id}`, onclick: () => toggle(m.id) },
     timeCell, h("div", { class: "teams" }, tline("home"), tline("away")), p ? ladder(p) : h("div", { class: "ladder" }), meta);
-  const wrap = h("div", { class: "match", id: `m-${m.id}` }, row);
+  const wrap = h("div", { class: `match${p && sauce(m).length ? " sauce" : ""}`, id: `m-${m.id}` }, row);
   if (open) wrap.append(panel(m, p));
   return wrap;
 }
@@ -320,6 +330,10 @@ function panel(m, p) {
   el.append(h("div", { class: "verdict" },
     h("div", { class: "big" }, pct(mp.p), h("small", {}, `${sideName(mp.side)} 2.5`)),
     h("div", {}, facts, p.picks.best.length ? h("div", { class: "facts", style: { marginTop: "6px" } }, "Best bets: ", ...p.picks.best.map((b) => h("span", { class: `tag ${b.side}` }, `${sideName(b.side)} ${b.line} ${pct(b.p)}${b.odds ? ` @ ${odds(b.odds)}` : ` (fair ${odds(b.fair)})`}`))) : null)));
+  const sp = sauce(m);
+  if (sp.length) el.append(h("div", { class: "sauce-box" }, h("b", {}, "Secret Sauce picks"),
+    ...sp.map((x) => h("span", { class: "tag sauce" }, `${sideName(x.side)} ${x.line} ${pct(x.p)}`, h("span", { class: "sp" }, x.odds ? `@ ${odds(x.odds)}` : `fair ${odds(x.fair)}`))),
+    h("span", { class: "muted" }, "Tracked on the Secret Sauce page.")));
   if (m.locked || m.state !== "pre") el.append(h("p", { class: "muted" }, m.late ? "This match had started before our first prediction, so it isn't in the track record." : "Locked at kick-off: this is the pick we saved before the match."));
   if (mp.odds && mp.ev < 0 && mp.p >= 0.6) el.append(h("p", { class: "muted" }, `Likely isn't the same as good value: at ${odds(mp.odds)} this pick loses money in the long run unless it wins more than ${pct(1 / mp.odds)} of the time.`));
 
@@ -547,6 +561,46 @@ function calibChart(live, bt) {
   return h("div", {}, h("p", { class: "muted" }, "Dots on the dashed line mean our percentages are honest: things we call 70% happen about 70% of the time."), s, legend, tip);
 }
 
+// ------------------------------------------------------------------ secret sauce
+async function renderSauce() {
+  const v = $("#sauce");
+  if (!S.sauce) {
+    v.replaceChildren(h("p", { class: "loading" }, "Loading the Secret Sauce…"));
+    try { S.sauce = await load("sauce"); }
+    catch (e) { v.replaceChildren(h("p", { class: "empty" }, `The Secret Sauce record couldn't load (${e.message}). It appears after the next data update.`)); return; }
+  }
+  const X = S.sauce;
+  const rate = (b) => (b && b.n ? pct(b.hit / b.n) : "–");
+  const be = (b) => (b && b.hit ? (b.n / b.hit).toFixed(2) : "–");
+  const upcoming = S.fx.matches.filter(visible).filter((m) => m.state === "pre" && sauce(m).length).length;
+  v.replaceChildren();
+  v.append(h("div", { class: "page-head" }, h("h1", {}, "The Secret Sauce"),
+    h("p", {}, "Every 70%+ pick on Over/Under 0.5, 1.5 and 4.5, kept separate from the main track record.")));
+  v.append(h("div", { class: "board sauce-board" },
+    stat("Sauce picks", rate(X.all), `${X.all.hit} of ${X.all.n} won`),
+    stat("Since the rule started", rate(X.live), X.live.n ? `${X.live.hit} of ${X.live.n} since 12 Dec` : "First results after the next matches"),
+    stat("Whole match landed", rate(X.combo), `All of a match's sauce picks won in ${X.combo.hit} of ${X.combo.n} matches`),
+    stat("Odds needed to break even", be(X.all), "Average odds you'd need just to not lose money"),
+    stat("For comparison", rate(X.compare.best), `Best bets (70%+), ${X.compare.best.n} picks. Main pick: ${rate(X.compare.main)}`)));
+  v.append(h("div", { class: "card sauce-note" },
+    h("p", {}, h("b", {}, "Read this first. "), "These lines win often because they're the safe end of the market, and bookmakers price them that way. Over 0.5 at 95% needs odds of at least 1.05 just to break even, and bookmakers usually price it close to that. The \"Odds needed to break even\" numbers below are the ones to compare with real prices."),
+    h("p", {}, `Picks before 12 December were worked out from probabilities saved before kick-off, but the rule was chosen after seeing those results, so treat them as a hint. The "since the rule started" numbers are the real test. ${upcoming} upcoming matches glow right now.`)));
+  const lineRows = Object.entries(X.byLine).sort((a, b) => b[1].n - a[1].n).map(([k, b]) => [k, b.n, rateCell(b), b.n ? pct(b.sp / b.n) : "–", be(b), b.oddsN ? `${b.units >= 0 ? "+" : "−"}${Math.abs(b.units).toFixed(1)}` : "–"]);
+  const bandRows = ["90%+", "80–90%", "70–80%"].map((k) => { const b = X.byBand[k] || { n: 0, hit: 0, sp: 0 }; return [k, b.n, b.n ? pct(b.sp / b.n) : "–", rateCell(b), be(b)]; });
+  v.append(h("div", { class: "two" },
+    h("div", { class: "card" }, h("h2", {}, "By line"), table(["Pick", "Picks", "Hit rate", "We said", "Break-even odds", "Units"], lineRows),
+      h("p", { class: "muted" }, "Units only count picks where a bookmaker priced that exact line; most of these lines don't have prices in our feeds yet.")),
+    h("div", { class: "card" }, h("h2", {}, "By confidence"), table(["Confidence", "Picks", "We said", "Actual", "Break-even odds"], bandRows))));
+  const compRows = Object.entries(X.byComp).sort((a, b) => b[1].n - a[1].n).map(([c, b]) => [compName(c), b.n, rateCell(b), be(b)]);
+  if (compRows.length) v.append(h("div", { class: "card" }, h("h2", {}, "By competition"), table(["Competition", "Picks", "Hit rate", "Break-even odds"], compRows)));
+  if (X.recent.length) {
+    const rows = X.recent.slice(0, 60).map((r) => [fShort.format(dt(r.t)), compShort(r.c), `${r.hn} ${r.sc[0]}–${r.sc[1]} ${r.an}`,
+      h("span", {}, ...r.picks.map((x) => h("span", { style: { marginRight: "10px" } }, `${x.sd === "over" ? "O" : "U"}${x.l} ${pct(x.p)} `, yn(x.hit)))),
+      yn(r.all)]);
+    v.append(h("div", { class: "card" }, h("h2", {}, "Latest sauce results"), table(["Date", "Comp", "Score (90 min)", "Sauce picks", "All won"], rows)));
+  }
+}
+
 // ------------------------------------------------------------------ how it works
 async function renderHow() {
   const v = $("#how");
@@ -602,7 +656,7 @@ async function renderHow() {
 function route() {
   const hash = location.hash.replace(/^#/, "");
   const [view, arg] = hash.split("/");
-  const name = ["record", "how"].includes(view) ? view : "matches";
+  const name = ["record", "how", "sauce"].includes(view) ? view : "matches";
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== name;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.dataset.nav === name) && a.setAttribute("aria-current", "page");
   if (name === "matches") {
@@ -610,6 +664,7 @@ function route() {
     renderMatches();
     if (view === "m" && arg) requestAnimationFrame(() => $(`#m-${arg}`)?.scrollIntoView({ block: "start" }));
   } else if (name === "record") renderRecord();
+  else if (name === "sauce") renderSauce();
   else renderHow();
   if (view !== "m") window.scrollTo(0, 0);
 }

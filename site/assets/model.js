@@ -31,6 +31,9 @@ export const BEST_MIN = 0.7;
 // Lines eligible for "best bets": Over 0.5 and Under 4.5 are near-certain and priced too short to matter.
 export const BEST_OVERS = [1.5, 2.5, 3.5, 4.5];
 export const BEST_UNDERS = [1.5, 2.5, 3.5];
+// "Secret Sauce" experiment: every 70%+ selection on these lines, tracked on its own page.
+export const SAUCE_LINES = [0.5, 1.5, 4.5];
+export const SAUCE_MIN = 0.7;
 
 export const DEFAULTS = {
   halfLife: 180, // days
@@ -346,6 +349,26 @@ export function picks(pred, mkt) {
   const un = BEST_UNDERS.find((L) => pred.lines[L].under >= BEST_MIN);
   if (un !== undefined) best.push(sel(un, "under"));
   return { main, best };
+}
+
+/** Sauce picks: every side of Over/Under 0.5, 1.5 and 4.5 at 70% or more (from over-probabilities by line). */
+export function saucePicks(overByLine, mkt) {
+  const out = [];
+  for (const L of SAUCE_LINES) {
+    const pO = overByLine[L];
+    if (pO == null) continue;
+    for (const [side, p] of [["over", pO], ["under", 1 - pO]]) {
+      if (p < SAUCE_MIN) continue;
+      const o = { line: L, side, p, fair: 1 / p };
+      if (mkt && mkt.line === L) {
+        const odds = side === "over" ? mkt.over : mkt.under;
+        const nv = noVig(mkt.over, mkt.under);
+        if (odds && nv) Object.assign(o, { odds, implied: side === "over" ? nv.pOver : 1 - nv.pOver, edge: p - (side === "over" ? nv.pOver : 1 - nv.pOver) });
+      }
+      out.push(o);
+    }
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ explanation

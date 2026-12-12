@@ -365,6 +365,44 @@ calib.updated = new Date().toISOString();
 calib.fit = { matches: fit.n, teams: Object.keys(teamLeague).length, rho };
 R.version = calib.version;
 
+// ------------------------------------------------------------------ Secret Sauce record (separate from the main record)
+// Every 70%+ selection on Over/Under 0.5, 1.5 and 4.5, worked out from the probabilities saved before kick-off.
+const SAUCE_START = Date.UTC(2026, 11, 12, 14, 0) / 1000; // rule switched on (16:00 SAST, 12 Dec 2026)
+const sauceLabel = (s) => `${s.sd === "over" ? "Over" : "Under"} ${s.l}`;
+const SR = {
+  updated: new Date().toISOString(), started: new Date(SAUCE_START * 1000).toISOString(),
+  rule: "Every Over/Under 0.5, 1.5 and 4.5 selection at 70% or more", all: blank(), live: blank(), backfill: blank(),
+  byLine: {}, byBand: {}, byComp: {}, combo: { n: 0, hit: 0 }, comboLive: { n: 0, hit: 0 }, recent: [], pending: 0,
+  compare: { main: R.main, best: R.best },
+};
+for (const [id, pk] of graded_) {
+  const tot = pk.sc[0] + pk.sc[1];
+  const over = {}; M.LINES.forEach((L, i) => (over[L] = pk.p[i]));
+  const mk = pk.mk ? { line: pk.mk.l, over: pk.mk.o, under: pk.mk.u } : null;
+  const picks = M.saucePicks(over, mk).map((x) => ({ l: x.line, sd: x.side, p: +x.p.toFixed(4), o: x.odds ?? null }));
+  if (!picks.length) continue;
+  const isLive = pk.t >= SAUCE_START;
+  let allHit = true;
+  for (const s of picks) {
+    const hit = hitSel(s, tot);
+    s.hit = hit;
+    if (!hit) allHit = false;
+    const u = units(s, hit);
+    add(SR.all, hit, u);
+    add(isLive ? SR.live : SR.backfill, hit, u);
+    const lb = (SR.byLine[sauceLabel(s)] ||= { ...blank(), sp: 0 }); add(lb, hit, u); lb.sp += s.p;
+    const band = s.p >= 0.9 ? "90%+" : s.p >= 0.8 ? "80–90%" : "70–80%";
+    const bb = (SR.byBand[band] ||= { ...blank(), sp: 0 }); add(bb, hit, u); bb.sp += s.p;
+    add((SR.byComp[pk.c] ||= blank()), hit, u);
+  }
+  SR.combo.n++; if (allHit) SR.combo.hit++;
+  if (isLive) { SR.comboLive.n++; if (allHit) SR.comboLive.hit++; }
+  if (SR.recent.length < 120) SR.recent.push({ id, t: pk.t, c: pk.c, hn: pk.hn, an: pk.an, sc: pk.sc, picks, all: allHit, live: isLive });
+}
+SR.pending = Object.values(history.picks).filter((p) => p.st === "pending").length;
+write("sauce.json", SR);
+console.log(`secret sauce: ${SR.all.hit}/${SR.all.n} picks (${SR.live.n} since the rule started), all-in matches ${SR.combo.hit}/${SR.combo.n}`);
+
 // mark which fixtures have a saved pre-kick-off pick (the rest started before we first predicted them)
 for (const m of fx.matches) { if (history.picks[m.id]) m.tracked = true; else delete m.tracked; }
 
