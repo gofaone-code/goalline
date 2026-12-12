@@ -1,0 +1,36 @@
+name: probe2
+on:
+  push:
+    branches: [probe2]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for South African cups on ESPN
+        run: |
+          set +e
+          mkdir out && cd out
+          E=https://site.api.espn.com/apis/site/v2/sports/soccer
+          get(){ code=$(curl -s -L --compressed --max-time 30 -o "$1" -w "%{http_code}" "$2"); echo "$code $(wc -c < $1) $1 $2" >> _index.txt; sleep 0.5; }
+          get pirates_up.json "$E/all/teams/7085/schedule?fixture=true"
+          get pirates_past.json "$E/all/teams/7085/schedule"
+          get chiefs_past.json "$E/all/teams/7081/schedule"
+          get all_today.json "$E/all/scoreboard?dates=20261212"
+          for L in rsa.telkom_knockout rsa.carling_knockout rsa.knockout rsa.mtn8 rsa.nedbank rsa.cup rsa.2 rsa.league_cup rsa.8; do get "sb_$L.json" "$E/$L/scoreboard?dates=202612"; done
+          get leagues.json "https://site.api.espn.com/apis/site/v2/leagues/dropdown?sport=soccer&limit=2000"
+          for f in pirates_up.json pirates_past.json chiefs_past.json; do
+            echo "== $f" >> _summary.txt
+            jq -r '.events[]? | [.date, (.league.slug // .league.abbreviation // "-"), (.season.slug // "-"), .id, (.shortName // .name)] | @tsv' $f >> _summary.txt
+          done
+          echo "== all_today" >> _summary.txt
+          jq -r '.events[]? | [.date, (.league.slug // "-"), .id, (.shortName // .name)] | @tsv' all_today.json | grep -i -E "pirates|chiefs|rsa|south" >> _summary.txt
+          echo "== rsa slugs in dropdown" >> _summary.txt
+          jq -r '.leagues[]? | [.slug, .name] | @tsv' leagues.json | grep -i -E "rsa|south af|knockout|carling|mtn|nedbank" >> _summary.txt
+      - name: Save
+        if: always()
+        run: |
+          cd out && git init -q -b probe2-out && git add -A
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm out
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe2-out
