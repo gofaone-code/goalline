@@ -1,0 +1,19 @@
+{
+ "generated": "2026-12-12T17:06:49Z",
+ "fetch": {
+  "net": 1,
+  "cache": 894,
+  "stale": 0,
+  "fail": 0
+ },
+ "deadHosts": [],
+ "slowest": {
+  "www.football-data.co.uk": 1.0
+ },
+ "errors": [],
+ "fixtures": 161,
+ "results": 13392,
+ "missingMonths": [],
+ "seconds": 4,
+ "rejected": {}
+}
