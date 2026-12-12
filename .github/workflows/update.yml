@@ -98,6 +98,10 @@ jobs:
         if: steps.mode.outputs.scrape == 'true'
         run: node scripts/predict.mjs site/data datastore
 
+      - name: Keep a daily copy of the visit counts
+        if: steps.mode.outputs.scrape == 'true'
+        run: node scripts/visits.mjs goalline-gofaone site/data datastore || cp datastore/visits.json site/data/ 2>/dev/null || true
+
       - name: Plan the next refresh
         id: plan
         run: echo "next=$(node scripts/next-refresh.mjs site/data/fixtures.json 2>/dev/null || echo 40)" | tee -a "$GITHUB_OUTPUT"
