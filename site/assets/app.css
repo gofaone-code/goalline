@@ -297,9 +297,7 @@ td.c, th.c { text-align: center; }
 .rp.won { background: var(--hit-soft); }
 .rp.lost { background: var(--miss-soft); }
 
-/* Secret Sauce: ketchup-red glow on matches with a 70%+ pick on Over/Under 0.5, 1.5 or 4.5 */
-.match.sauce { box-shadow: inset 4px 0 0 var(--sauce), inset 0 0 0 1px rgba(215, 54, 43, .35), inset 0 0 22px rgba(215, 54, 43, .13); }
-.match.sauce:hover { box-shadow: inset 4px 0 0 var(--sauce), inset 0 0 0 1px rgba(215, 54, 43, .55), inset 0 0 30px rgba(215, 54, 43, .22); }
+/* Secret Sauce */
 .tag.sauce { background: var(--sauce-soft); color: var(--sauce-ink); display: inline-flex; gap: 6px; align-items: baseline; }
 .tag.sauce .sp { font-weight: 600; font-variant-numeric: tabular-nums; }
 .sauce-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #FFF6F5; border: 1px solid #F3CFCA; font-size: 13.5px; }

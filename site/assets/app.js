@@ -101,7 +101,6 @@ function sauce(m) {
   for (const L of LINES) over[L] = p.lines[L].over;
   return saucePicks(over, m.inp.mkt);
 }
-const short = (x) => `${x.side === "over" ? "O" : "U"}${x.line}`;
 function visible(m) {
   if (m.postponed) return false;
   const t = now();
@@ -269,12 +268,10 @@ function matchRow(m) {
       meta.append(h("span", { title: `${mk.book}: Over ${mk.line} ${odds(mk.over)}, Under ${mk.line} ${odds(mk.under)}` }, `O/U ${mk.line} `, h("b", { class: "num" }, `${odds(mk.over)} / ${odds(mk.under)}`), h("span", { class: "muted" }, ` (${pct(nv?.pOver)} over)`)));
     } else meta.append(h("span", { class: "muted" }, "No odds yet"));
     for (const b of p.picks.best) meta.append(h("span", { class: "tag best", title: "70%+ best bet" }, `${sideName(b.side)} ${b.line} · ${pct(b.p)}`));
-    const sp = sauce(m);
-    if (sp.length) meta.append(h("span", { class: "tag sauce", title: "Secret Sauce: 70%+ picks on Over/Under 0.5, 1.5 and 4.5" }, "Sauce", ...sp.map((x) => h("span", { class: "sp" }, `${short(x)} ${pct(x.p)}`))));
   } else meta.append(h("span", { class: "muted" }, "Not enough data for a prediction"));
   const row = h("button", { class: "row", type: "button", "aria-expanded": String(open), "aria-controls": `p-${m.id}`, onclick: () => toggle(m.id) },
     timeCell, h("div", { class: "teams" }, tline("home"), tline("away")), p ? ladder(p) : h("div", { class: "ladder" }), meta);
-  const wrap = h("div", { class: `match${p && sauce(m).length ? " sauce" : ""}`, id: `m-${m.id}` }, row);
+  const wrap = h("div", { class: "match", id: `m-${m.id}` }, row);
   if (open) wrap.append(panel(m, p));
   return wrap;
 }
@@ -584,7 +581,7 @@ async function renderSauce() {
     stat("For comparison", rate(X.compare.best), `Best bets (70%+), ${X.compare.best.n} picks. Main pick: ${rate(X.compare.main)}`)));
   v.append(h("div", { class: "card sauce-note" },
     h("p", {}, h("b", {}, "Read this first. "), "These lines win often because they're the safe end of the market, and bookmakers price them that way. Over 0.5 at 95% needs odds of at least 1.05 just to break even, and bookmakers usually price it close to that. The \"Odds needed to break even\" numbers below are the ones to compare with real prices."),
-    h("p", {}, `Picks before 12 December were worked out from probabilities saved before kick-off, but the rule was chosen after seeing those results, so treat them as a hint. The "since the rule started" numbers are the real test. ${upcoming} upcoming matches glow right now.`)));
+    h("p", {}, `Picks before 12 December were worked out from probabilities saved before kick-off, but the rule was chosen after seeing those results, so treat them as a hint. The "since the rule started" numbers are the real test. ${upcoming} upcoming matches have sauce picks right now; open any match to see them.`)));
   const lineRows = Object.entries(X.byLine).sort((a, b) => b[1].n - a[1].n).map(([k, b]) => [k, b.n, rateCell(b), b.n ? pct(b.sp / b.n) : "–", be(b), b.oddsN ? `${b.units >= 0 ? "+" : "−"}${Math.abs(b.units).toFixed(1)}` : "–"]);
   const bandRows = ["90%+", "80–90%", "70–80%"].map((k) => { const b = X.byBand[k] || { n: 0, hit: 0, sp: 0 }; return [k, b.n, b.n ? pct(b.sp / b.n) : "–", rateCell(b), be(b)]; });
   v.append(h("div", { class: "two" },
