@@ -304,3 +304,7 @@ td.c, th.c { text-align: center; }
 .sauce-board .stat { border-top: 3px solid var(--sauce); }
 .sauce-note { background: #FFF8F7; border-color: #F3CFCA; }
 .sauce-note p { margin: 4px 0; max-width: 90ch; }
+
+/* steals */
+.tag.steal { background: var(--hit); color: #fff; }
+.steal-note { font-size: 12.5px; color: var(--ink-2); margin: 8px 0 0; padding: 7px 9px; background: #F4F7F4; border-radius: 6px; }

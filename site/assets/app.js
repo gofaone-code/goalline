@@ -132,12 +132,30 @@ function allBets() {
   }
   return out.sort((x, y) => (S.sort === "edge" ? (y.b.edge ?? -9) - (x.b.edge ?? -9) || y.b.p - x.b.p : y.b.p - x.b.p));
 }
+// Steals: every selection with a real bookmaker price, ranked by expected profit at that price.
+function allSteals() {
+  const out = [];
+  for (const m of S.fx.matches) {
+    if (!visible(m) || m.state !== "pre" || !m.inp || !m.inp.mkt) continue;
+    const p = pred(m), mk = m.inp.mkt, nv = noVig(mk.over, mk.under);
+    if (!p || !nv || !p.lines[mk.line]) continue;
+    for (const side of ["over", "under"]) {
+      const prob = p.lines[mk.line][side];
+      const o = side === "over" ? mk.over : mk.under;
+      const imp = side === "over" ? nv.pOver : 1 - nv.pOver;
+      if (prob < 0.5 || o < (S.minOdds || 1.5)) continue;
+      out.push({ m, b: { line: mk.line, side, p: prob, odds: o, implied: imp, edge: prob - imp, ev: prob * o - 1, fair: 1 / prob, book: mk.book } });
+    }
+  }
+  return out.sort((x, y) => y.b.ev - x.b.ev);
+}
 function priceText(b) {
   if (b.odds) return h("span", {}, `@ ${odds(b.odds)} `, h("span", { class: b.edge >= 0 ? "edge-pos" : "edge-neg", title: "Our probability minus the bookmaker's (margin removed)" }, `${b.edge >= 0 ? "+" : "−"}${Math.abs(b.edge * 100).toFixed(0)} pts`));
   return h("span", { class: "muted", title: "No bookmaker odds for this line; this is the price that would break even" }, `fair ${odds(b.fair)}`);
 }
 function renderBets() {
-  const all = allBets();
+  const stealMode = S.sort === "steal";
+  const all = stealMode ? allSteals() : allBets();
   const list = all.filter((x) => S.best === "all" || x.b.side === (S.best === "unders" ? "under" : "over")).filter((x) => S.comp === "all" || x.m.comp === S.comp);
   const box = h("aside", { class: "bets", "aria-labelledby": "bb-h" });
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Show" });
@@ -146,24 +164,36 @@ function renderBets() {
   }
   const nUnd = all.filter((x) => x.b.side === "under").length;
   const sort = h("div", { class: "seg", role: "group", "aria-label": "Sort by" });
-  for (const [k, lbl] of [["p", "Probability"], ["edge", "Edge vs bookmaker"]]) sort.append(h("button", { type: "button", "aria-pressed": String((S.sort || "p") === k), onclick: () => { S.sort = k; render(); } }, lbl));
+  for (const [k, lbl] of [["p", "Probability"], ["edge", "Edge vs bookmaker"], ["steal", "Steals"]]) sort.append(h("button", { type: "button", "aria-pressed": String((S.sort || "p") === k), onclick: () => { S.sort = k; render(); } }, lbl));
   box.append(
     h("h2", { id: "bb-h" }, "Best bets this week"),
-    h("p", { class: "sub" }, `Every over/under call at ${Math.round(BEST_MIN * 100)}% or higher (${all.length} picks, ${nUnd} unders${S.comp !== "all" ? `; filtered to ${comp(S.comp).name}` : ""}). Edge = our probability minus the bookmaker's.`),
+    h("p", { class: "sub" }, stealMode
+      ? `Every pick with a bookmaker price, at least 50% likely, ranked by value: how much you'd expect to win or lose per 1 staked at that price.`
+      : `Every over/under call at ${Math.round(BEST_MIN * 100)}% or higher (${all.length} picks, ${nUnd} unders${S.comp !== "all" ? `; filtered to ${comp(S.comp).name}` : ""}). Edge = our probability minus the bookmaker's.`),
     seg, h("div", { class: "sort" }, "Sort by", sort),
   );
+  if (stealMode) {
+    const mo = h("div", { class: "seg", role: "group", "aria-label": "Minimum odds" });
+    for (const v of [1.3, 1.5, 1.8]) mo.append(h("button", { type: "button", "aria-pressed": String((S.minOdds || 1.5) === v), onclick: () => { S.minOdds = v; S.showAllBets = false; render(); } }, v.toFixed(2)));
+    const steals = all.filter((x) => x.b.ev > 0).length;
+    box.append(h("div", { class: "sort" }, "Lowest odds", mo),
+      h("p", { class: "steal-note" }, steals
+        ? `${steals} steal${steals > 1 ? "s" : ""} right now: our chance beats the bookmaker's price even after their margin, so these should make money over time if we're right.`
+        : "No steals right now. A steal is a pick where our chance beats the bookmaker's price even after their margin. These are the closest, best value first; a negative value means the price is still slightly too short."));
+  }
   const ul = h("ul", { class: "bet-list" });
   const shown = S.showAllBets ? list : list.slice(0, matchMedia("(min-width: 1080px)").matches ? 25 : 8);
   for (const { m, b } of shown) {
     const li = h("li", { class: `bet ${b.side}`, tabindex: "0", role: "button", "aria-label": `${sideName(b.side)} ${b.line}, ${pct(b.p)}, ${tName(m.home.id)} v ${tName(m.away.id)}`, onclick: () => openMatch(m.id), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openMatch(m.id); } } },
       h("span", { class: "p" }, pct(b.p)),
-      h("span", { class: "sel" }, `${sideName(b.side)} ${b.line} `, h("span", { class: `tag ${b.side}` }, band(b.p))),
+      h("span", { class: "sel" }, `${sideName(b.side)} ${b.line} `, stealMode ? (b.ev > 0 ? h("span", { class: "tag steal" }, "Steal") : null) : h("span", { class: `tag ${b.side}` }, band(b.p))),
       h("span", { class: "when" }, fWk.format(dt(m.t))),
       h("span", { class: "who" }, `${tName(m.home.id)} v ${tName(m.away.id)}`, h("span", { class: "muted" }, `  ${comp(m.comp).short}`)),
-      h("span", { class: "price" }, priceText(b)));
+      h("span", { class: "price" }, stealMode ? h("span", { title: `${b.book}: ${odds(b.odds)}, which implies ${pct(b.implied)} after removing the margin` }, `@ ${odds(b.odds)} `, h("span", { class: b.ev >= 0 ? "edge-pos" : "edge-neg", title: "Expected profit or loss per 1 staked at this price" }, `value ${b.ev >= 0 ? "+" : "−"}${Math.abs(b.ev * 100).toFixed(1)}%`)) : priceText(b)));
     ul.append(li);
   }
-  if (!list.length) ul.append(h("li", { class: "empty" }, S.best === "unders" ? "No unders at 70% or higher in this selection yet. Try All competitions or check back after the next update." : "Nothing at 70% or higher in this selection yet."));
+  if (!list.length && stealMode) ul.append(h("li", { class: "empty" }, "No priced picks at these odds in this selection. Try a lower minimum or All competitions."));
+  else if (!list.length) ul.append(h("li", { class: "empty" }, S.best === "unders" ? "No unders at 70% or higher in this selection yet. Try All competitions or check back after the next update." : "Nothing at 70% or higher in this selection yet."));
   box.append(ul);
   if (list.length > shown.length) box.append(h("div", { class: "bet-more" }, h("button", { class: "btn", type: "button", onclick: () => { S.showAllBets = true; render(); } }, `Show all ${list.length}`)));
   return box;
