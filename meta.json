@@ -1,0 +1,17 @@
+{
+ "generated": "2026-12-26T17:46:13Z",
+ "fetch": {
+  "net": 0,
+  "cache": 927,
+  "stale": 0,
+  "fail": 0
+ },
+ "deadHosts": [],
+ "slowest": {},
+ "errors": [],
+ "fixtures": 64,
+ "results": 13625,
+ "missingMonths": [],
+ "seconds": 3,
+ "rejected": {}
+}
