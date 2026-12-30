@@ -32,7 +32,22 @@ Picks settle on 90 minutes plus stoppage time; extra time and penalties don't co
 | Fixtures, live scores, results (with goal minutes for 90-minute scores), standings, crests, DraftKings over/under lines | ESPN's public site JSON (`site.api.espn.com`), the feeds espn.com itself loads |
 | Upcoming over/under 2.5 market averages, closing lines, past seasons for the back-test, xG | [football-data.co.uk](https://www.football-data.co.uk) free CSVs |
 
-No API keys are needed. Requests are cached on disk (the cache is saved even when a run fails), each site has its own rate limit and a cap on live requests per run, and a site is skipped for the rest of a run after repeated failures. The Nedbank Cup isn't covered because neither source carries it.
+No API keys are needed, except for the optional price tracker below. Requests are cached on disk (the cache is saved even when a run fails), each site has its own rate limit and a cap on live requests per run, and a site is skipped for the rest of a run after repeated failures. The Nedbank Cup isn't covered because neither source carries it.
+
+## Price tracker (paper test)
+
+A separate experiment on the *Price tracker* page (`scraper/tracker.py`). It asks one question: shortly before kick-off, does the best bookmaker price beat the fair price?
+
+- **Fair price:** Betfair Exchange Over/Under 2.5 with the margin removed, or Pinnacle when the exchange is missing or thin. If the two disagree by more than 4 points, the match is skipped.
+- **Paper pick:** saved once when the best bookmaker price is 1% to 10% better than fair, and never changed. Bigger gaps are treated as bad data.
+- **Closing value:** the pick's price against the fair price at the last reading before kick-off. It settles the question far sooner than profit does. The page gives no verdict before 200 picks have one.
+- **Why it's only a test:** on 2024/25 to December 2026 data the rule returned +12% on 1,050 bets at closing prices, but Pinnacle's own closing prices valued those bets at about +2%, and 866 of them came from one season.
+
+**Setup:** get a free key from [The Odds API](https://the-odds-api.com), then in this repository go to *Settings → Secrets and variables → Actions → New repository secret* and save it as `ODDS_API_KEY`. Never put the key in a file. Without it the rest of the site works as before.
+
+**Settings:** `scraper/tracker_config.json`. Changing `min_value`, `max_value` or `window_minutes` starts a new record, so old and new rules aren't mixed. Keep `bookmakers` to 8 or fewer: 10 names including the exchange and Pinnacle cost one credit per competition per check, and the free plan has 500 a month. South African bookmakers aren't in this feed; compare their prices with the "Take" columns on the page.
+
+**Checks:** `python -m unittest tests.test_tracker`
 
 ## Repo layout
 
