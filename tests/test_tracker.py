@@ -144,15 +144,21 @@ class Tracker(unittest.TestCase):
     def test_never_records_after_kickoff(self):
         Fake.events = [event([book("betfair_ex_uk", 2, 2, KO + 60), book("betway", 2.06, 1.85, KO + 60)])]
         st = self.go(KO + 60)
-        self.assertEqual((st["picks"], st["matches"], Fake.calls), ({}, {}, []))
+        self.assertEqual((st["picks"], st["matches"], self.odds_calls()), ({}, {}, []))
 
     def test_spends_one_credit_and_none_when_quiet(self):
         self.go()
         self.assertEqual([c[0] for c in self.odds_calls()], ["/v4/sports/soccer_epl/odds"])
         self.assertLessEqual(len(self.odds_calls()[0][1]["bookmakers"][0].split(",")), 10)
         Fake.calls = []
-        self.go(NOW - 6 * 3600)
-        self.assertEqual(Fake.calls, [])
+        st = self.go(NOW - 6 * 3600)
+        self.assertEqual([c[0] for c in Fake.calls], ["/v4/sports"])   # free
+        self.assertEqual((st["status"]["state"], st["status"]["remaining"]), ("ok", 399))
+
+    def test_wrong_key_is_reported_when_no_match_is_due(self):
+        st = self.go(NOW - 6 * 3600, key="wrong-secret")
+        self.assertEqual(st["status"]["state"], "problem")
+        self.assertIn("401 INVALID_KEY", st["status"]["message"])
 
     def test_stops_before_credits_run_out(self):
         Fake.remaining = 5
