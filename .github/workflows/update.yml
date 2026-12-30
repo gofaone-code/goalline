@@ -98,6 +98,18 @@ jobs:
         if: steps.mode.outputs.scrape == 'true'
         run: node scripts/predict.mjs site/data datastore
 
+      # Paper test of bookmaker prices against the fair price. It can't break the site: if it fails,
+      # the last saved record is carried over unchanged.
+      - name: Track prices near kick-off
+        if: steps.mode.outputs.scrape == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          cp datastore/tracker.json site/data/tracker.json 2>/dev/null || true
+          python -m scraper.tracker --data site/data --prev datastore
+
       - name: Keep a daily copy of the visit counts
         if: steps.mode.outputs.scrape == 'true'
         run: node scripts/visits.mjs goalline-gofaone site/data datastore || cp datastore/visits.json site/data/ 2>/dev/null || true
