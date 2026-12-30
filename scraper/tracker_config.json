@@ -1,0 +1,24 @@
+{
+  "min_value": 0.01,
+  "max_value": 0.10,
+  "window_minutes": 75,
+  "max_price_age_minutes": 15,
+  "max_exchange_margin": 0.04,
+  "max_disagreement": 0.04,
+  "keep_credits": 5,
+  "exchange": "betfair_ex_uk",
+  "backup": "pinnacle",
+  "bookmakers": ["betway", "onexbet", "marathonbet", "williamhill", "sport888", "betvictor", "unibet_uk", "paddypower"],
+  "sports": {
+    "eng.1": "soccer_epl",
+    "esp.1": "soccer_spain_la_liga",
+    "ger.1": "soccer_germany_bundesliga",
+    "ita.1": "soccer_italy_serie_a",
+    "fra.1": "soccer_france_ligue_one",
+    "ned.1": "soccer_netherlands_eredivisie",
+    "por.1": "soccer_portugal_primeira_liga",
+    "uefa.champions": "soccer_uefa_champs_league",
+    "uefa.europa": "soccer_uefa_europa_league",
+    "uefa.europa.conf": "soccer_uefa_europa_conference_league"
+  }
+}
