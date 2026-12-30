@@ -204,9 +204,9 @@ def collect(st: dict, fx: dict, teams: dict, cfg: dict, api: Api, now: float) ->
         if m.get("comp") in cfg["sports"] and not m.get("postponed") and now < m["t"] <= horizon:
             soon.setdefault(m["comp"], []).append(m)
     info = {"due": sum(map(len, soon.values())), "read": 0, "picks": 0, "unmatched": [], "errors": []}
+    api.get("/v4/sports")   # free call: checks the key, even with no match due, and tells us what's left
     if not soon:
         return info
-    api.get("/v4/sports")   # free call: checks the key and tells us what's left
     index = teams.get("index") or {}
 
     def label(tid):
