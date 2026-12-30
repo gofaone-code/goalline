@@ -628,6 +628,57 @@ async function renderSauce() {
   }
 }
 
+// ------------------------------------------------------------------ price tracker (paper test)
+const BOOKS = { betway: "Betway (UK)", onexbet: "1xBet", marathonbet: "Marathon Bet", williamhill: "William Hill", sport888: "888sport", betvictor: "BetVictor", unibet_uk: "Unibet (UK)", paddypower: "Paddy Power" };
+const bookName = (k) => BOOKS[k] || k;
+const signed = (x, d = 1) => (x == null ? "–" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`);
+const signedU = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}`;
+async function renderPrices() {
+  const v = $("#prices");
+  if (!S.tracker) {
+    v.replaceChildren(h("p", { class: "loading" }, "Loading the price tracker…"));
+    try { S.tracker = await load("tracker"); }
+    catch (e) { v.replaceChildren(h("p", { class: "empty" }, `The price tracker couldn't load (${e.message}). It appears after the next data update.`)); return; }
+  }
+  const T = S.tracker, X = T.summary, st = T.status, C = T.config;
+  const range = (b) => (b.ci == null ? "" : `± ${(b.ci * 100).toFixed(1)} `);
+  v.replaceChildren();
+  v.append(h("div", { class: "page-head" }, h("h1", {}, "Price tracker"),
+    h("p", {}, "A paper test: does the best bookmaker price beat the fair price just before kick-off?")));
+  if (st.state !== "ok") v.append(h("div", { class: "card", role: "status" }, h("h2", {}, st.state === "no key" ? "Not collecting yet" : "Last check had a problem"), h("p", {}, st.message || "Unknown problem.")));
+  const verdict = {
+    collecting: ["Too early", `${X.clv.n} of ${X.needed} picks with a closing price so far`],
+    promising: ["Promising", "Picks beat the fair closing price by more than luck explains"],
+    "no edge": ["No edge", "Picks did worse than the fair closing price"],
+    unclear: ["Unclear", "Could still be luck either way"],
+  }[X.verdict] || ["–", ""];
+  v.append(h("div", { class: "board" },
+    stat("Verdict", verdict[0], verdict[1]),
+    stat("Against the fair closing price", X.clv.n ? signed(X.clv.mean) : "–", X.clv.n ? `${range(X.clv)}over ${X.clv.n} picks. Above 0 is good` : "Needs a second reading before kick-off"),
+    stat("Paper profit", X.graded ? `${signedU(X.units)} units` : "–", X.graded ? `${signed(X.roi.mean)} ${range(X.roi)}per pick, ${X.won} of ${X.graded} won` : "No graded picks yet"),
+    stat("Paper picks", X.picks, `${X.pending} waiting for a result, from ${X.matches} matches checked`)));
+  v.append(h("div", { class: "card" }, h("h2", {}, "The rule"),
+    h("p", {}, `In the last ${C.window_minutes} minutes before kick-off we work out the fair Over/Under 2.5 price from Betfair Exchange (or Pinnacle if the exchange is thin). If the best bookmaker price is at least ${(C.min_value * 100).toFixed(0)}% better than fair, it's saved as a 1-unit paper pick and never changed. Gaps above ${(C.max_value * 100).toFixed(0)}% are ignored as likely bad data.`),
+    h("p", {}, "In past data this looked good, but mostly in one season, so it isn't proven. No real money should follow it unless this page shows an edge."),
+    h("p", { class: "muted" }, `Bookmakers checked: ${C.bookmakers.map(bookName).join(", ")}. Last check ${new Date(st.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}${st.remaining != null ? `, ${st.remaining} free price checks left this month` : ""}.`)));
+  const soon = Object.entries(T.matches).filter(([, m]) => m.t > now()).sort((a, b) => a[1].t - b[1].t);
+  v.append(h("div", { class: "card" }, h("h2", {}, "Starting soon"),
+    soon.length ? table(["Match", "Kick-off", "Fair over", "Take over at", "Fair under", "Take under at", "Best over", "Best under"], soon.map(([, m]) => {
+      const r = m.last, f = r.fair, need = (p) => (f == null ? "–" : (Math.ceil(((1 + C.min_value) / p) * 100) / 100).toFixed(2));
+      const best = (x) => (x ? `${x[0].toFixed(2)} ${bookName(x[1])}` : "–");
+      return [`${m.hn} v ${m.an}`, fTime.format(dt(m.t)), f == null ? "–" : (1 / f).toFixed(2), need(f), f == null ? "–" : (1 / (1 - f)).toFixed(2), need(1 - f), best(r.over), best(r.under)];
+    })) : h("p", { class: "muted" }, `Matches appear here about an hour before kick-off.`),
+    h("p", { class: "muted" }, "Your bookmaker isn't listed? Compare its Over/Under 2.5 odds with the \"Take\" columns. Lower than that isn't good value. Prices move, so look at the time of the last check above.")));
+  const picks = Object.values(T.picks).filter((p) => p.rule === X.rule).sort((a, b) => b.t - a.t);
+  if (picks.length) v.append(h("div", { class: "card" }, h("h2", {}, "Paper picks"),
+    table(["Match", "Date", "Pick", "Odds", "Bookmaker", "Value when picked", "Value at close", "Score", "Units"], picks.slice(0, 80).map((p) => [
+      `${p.hn} v ${p.an}`, fShort.format(dt(p.t)), `${sideName(p.side)} 2.5`, odds(p.odds), bookName(p.book), signed(p.value), signed(p.cv),
+      p.sc ? `${p.sc[0]}–${p.sc[1]}` : p.st === "void" ? "Void" : "–", p.st === "won" || p.st === "lost" ? signedU(p.units) : "–"]))));
+  const books = Object.entries(X.byBook).sort((a, b) => b[1].n - a[1].n);
+  if (books.length) v.append(h("div", { class: "card" }, h("h2", {}, "By bookmaker"),
+    table(["Bookmaker", "Picks", "Won", "Units", "Value at close"], books.map(([k, b]) => [bookName(k), b.n, b.won, signedU(b.units), b.cvn ? signed(b.cvs / b.cvn) : "–"]))));
+}
+
 // ------------------------------------------------------------------ how it works
 async function renderHow() {
   const v = $("#how");
@@ -683,7 +734,7 @@ async function renderHow() {
 function route() {
   const hash = location.hash.replace(/^#/, "");
   const [view, arg] = hash.split("/");
-  const name = ["record", "how", "sauce"].includes(view) ? view : "matches";
+  const name = ["record", "how", "sauce", "prices"].includes(view) ? view : "matches";
   for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== name;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.dataset.nav === name) && a.setAttribute("aria-current", "page");
   if (name === "matches") {
@@ -692,6 +743,7 @@ function route() {
     if (view === "m" && arg) requestAnimationFrame(() => $(`#m-${arg}`)?.scrollIntoView({ block: "start" }));
   } else if (name === "record") renderRecord();
   else if (name === "sauce") renderSauce();
+  else if (name === "prices") renderPrices();
   else renderHow();
   if (view !== "m") window.scrollTo(0, 0);
 }
